@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vibecraft - Watch and manage Claude Code</title>
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+
+    <!-- Open Graph / Social -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Vibecraft" />
+    <meta property="og:description" content="A 3D app to watch and manage Claude Code instances." />
+    <meta property="og:image" content="https://vibecraft.sh/logo.svg" />
+    <meta property="og:url" content="https://vibecraft.sh" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Vibecraft" />
+    <meta name="twitter:description" content="A 3D app to watch and manage Claude Code instances." />
+
+    <!-- Analytics -->
+    <script src="https://cdn.amplitude.com/script/3b78e993d3c7ddad9fb9ae615cc094b6.js"></script>
+    <script>window.amplitude.init('3b78e993d3c7ddad9fb9ae615cc094b6', {"fetchRemoteConfig":true,"autocapture":{"attribution":true,"fileDownloads":true,"formInteractions":true,"pageViews":true,"sessions":true,"elementInteractions":true,"networkTracking":true,"webVitals":true,"frustrationInteractions":true}});</script>
+    <script type="module" crossorigin src="/assets/index-BkHlK3Nl.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CpVmlVUC.css">
+  </head>
+  <body>
+    <div id="app">
+      <!-- Left: 3D Scene -->
+      <div id="scene-panel">
+        <div id="canvas-container"></div>
+
+        <!-- Scene HUD -->
+        <div id="scene-hud">
+          <div class="scene-badge unified-hud">
+            <div id="status-dot"></div>
+            <span id="username" class="hud-user">...</span>
+            <span id="status-text"></span>
+            <span class="hud-sep">|</span>
+            <span id="token-counter" class="hud-tokens" title="Tokens used this session">⚡ 0 tok</span>
+            <span class="hud-sep">|</span>
+            <button id="settings-btn" class="hud-btn" title="Settings">⚙️</button>
+            <!-- Debug: FPS counter (uncomment to enable)
+            <span class="hud-sep">|</span>
+            <span id="fps" class="hud-fps">-- FPS</span>
+            -->
+          </div>
+        </div>
+
+        <!-- Dev Panel (animations test) - hidden by default -->
+        <div id="dev-panel" class="hidden">
+          <div class="dev-header">🎬 Animations</div>
+          <div id="dev-animations"></div>
+        </div>
+
+        <!-- Keybind Helper (bottom-left) -->
+        <div id="keybind-helper">
+          <div class="keybind-list">
+            <span class="keybind"><kbd>1-6</kbd> sessions · <kbd>`</kbd><kbd>0</kbd> all · <kbd>Tab</kbd> focus</span>
+          </div>
+        </div>
+
+        <!-- Voice Control (center bottom) -->
+        <div id="voice-control" class="voice-control">
+          <!-- Idle state: mic button with hint -->
+          <div class="voice-idle">
+            <button type="button" id="voice-btn" class="voice-trigger" title="Start voice input">🎤</button>
+            <span class="voice-hint"><kbd>Alt</kbd><kbd>S</kbd></span>
+          </div>
+          <!-- Recording state: bars + dot -->
+          <div class="voice-recording">
+            <div class="voice-bars">
+              <div class="voice-bar" data-bar="0"></div>
+              <div class="voice-bar" data-bar="1"></div>
+              <div class="voice-bar" data-bar="2"></div>
+              <div class="voice-bar" data-bar="3"></div>
+              <div class="voice-bar" data-bar="4"></div>
+              <div class="voice-bar" data-bar="5"></div>
+              <div class="voice-bar" data-bar="6"></div>
+              <div class="voice-bar" data-bar="7"></div>
+              <div class="voice-bar" data-bar="8"></div>
+              <div class="voice-bar" data-bar="9"></div>
+            </div>
+            <div class="voice-status-row">
+              <div class="voice-record-dot"></div>
+              <span class="voice-send-hint"><kbd>Enter</kbd> to send</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right: Activity Feed -->
+      <div id="feed-panel">
+        <div id="feed-header">
+          <h2>Vibecraft <span class="muted">(vibecraft.sh)</span></h2>
+          <div class="feed-header-right">
+            <span id="attention-badge" class="attention-badge hidden">0</span>
+            <button id="about-btn" class="feed-about-btn" title="About Vibecraft">?</button>
+          </div>
+        </div>
+
+        <!-- Session Management -->
+        <div id="sessions-panel">
+          <div id="sessions-list">
+            <div class="session-item all-sessions active" data-session="all">
+              <div class="session-hotkey">0</div>
+              <div class="session-icon">📋</div>
+              <div class="session-info">
+                <div class="session-name">All Sessions</div>
+                <div class="session-detail" id="all-sessions-count">No active sessions</div>
+              </div>
+            </div>
+            <div id="managed-sessions"></div>
+          </div>
+        </div>
+
+        <!-- Terminal output panel (hidden by default) -->
+        <div id="terminal-panel" class="hidden">
+          <div id="terminal-output"></div>
+        </div>
+
+        <div id="activity-feed-wrapper">
+          <div id="activity-feed">
+            <div id="feed-empty">
+              <div id="feed-empty-icon">🛠️</div>
+              <h3>Waiting for activity</h3>
+              <p>Start using Claude Code to see events here</p>
+            </div>
+          </div>
+          <button id="feed-scroll-bottom">↓ Jump to latest</button>
+        </div>
+
+        <div id="prompt-container">
+          <div id="voice-transcript">
+            <div class="transcript-label"><span class="recording-dot"></span> Listening...</div>
+            <div id="voice-transcript-text"></div>
+          </div>
+          <form id="prompt-form">
+            <div class="input-wrapper">
+              <textarea id="prompt-input" placeholder="Prompt..." autocomplete="off" rows="1"></textarea>
+            </div>
+            <button type="submit" id="prompt-submit"><span class="btn-icon">↗</span> Send</button>
+            <button type="button" id="prompt-cancel"><span class="btn-icon">◼</span> Stop</button>
+          </form>
+          <div id="prompt-options">
+            <span id="prompt-target"></span>
+            <span id="prompt-status"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- New Session Modal -->
+    <div id="new-session-modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>New Zone</h3>
+        </div>
+
+        <div class="modal-field">
+          <label for="session-cwd-input">Directory</label>
+          <input type="text" id="session-cwd-input" placeholder="e.g. /home/user/my-project" autocomplete="off" />
+          <div class="field-hint">Default: <code id="modal-default-cwd">~</code></div>
+        </div>
+
+        <div class="modal-field">
+          <label for="session-name-input">Name</label>
+          <input type="text" id="session-name-input" placeholder="Auto-filled from directory..." autocomplete="off" />
+        </div>
+
+        <div class="modal-field">
+          <label>Options</label>
+          <div class="modal-checkboxes">
+            <label class="modal-checkbox">
+              <input type="checkbox" id="session-opt-continue" />
+              <span class="checkbox-label">Continue <code>-c</code></span>
+            </label>
+            <label class="modal-checkbox">
+              <input type="checkbox" id="session-opt-skip-perms" checked />
+              <span class="checkbox-label">Skip permissions <code>--dangerously-skip-permissions</code></span>
+            </label>
+            <label class="modal-checkbox">
+              <input type="checkbox" id="session-opt-chrome" />
+              <span class="checkbox-label">Chrome <code>--chrome</code></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="modal-btn modal-btn-cancel" id="modal-cancel">✕ Cancel</button>
+          <button type="button" class="modal-btn modal-btn-create" id="modal-create">+ Create</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>Settings</h3>
+        </div>
+
+        <div class="modal-field">
+          <label>Audio</label>
+          <div class="settings-volume-row">
+            <span class="volume-label">Volume</span>
+            <input type="range" id="settings-volume" min="0" max="100" value="70" />
+            <span id="settings-volume-value" class="volume-value">70%</span>
+          </div>
+        </div>
+
+        <div class="modal-field">
+          <label>Agent Connection</label>
+          <div class="settings-port-row">
+            <span class="port-label">localhost:</span>
+            <input type="number" id="settings-port" value="4003" min="1" max="65535" />
+            <span id="settings-port-status" class="port-status"></span>
+          </div>
+          <div class="field-hint">Port where the Vibecraft agent is running. Changes require refresh.</div>
+        </div>
+
+        <div class="modal-field">
+          <label>Sessions</label>
+          <div class="settings-actions">
+            <button type="button" class="settings-action-btn" id="settings-refresh-sessions">🔄 Refresh Sessions</button>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="modal-btn modal-btn-cancel" id="settings-close">✕ Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- About Modal -->
+    <div id="about-modal">
+      <div class="modal-content about-modal-content">
+        <div class="modal-header">
+          <h3>Vibecraft</h3>
+        </div>
+
+        <div class="about-description">
+          <p>Vibecraft is a A 3D visualization app for Claude Code.</p>
+          <p>Watch and manage your claudes in real-time - now featuring hexagonal grids!</p>
+          <p class="about-subtitle">Vibecraft syncs with claude code instances running on your own machine. No files or
+          code are sent to the web server.</p>
+        </div>
+
+        <div class="about-section">
+          <div class="about-section-title">Commands</div>
+          <div class="about-commands">
+            <div class="about-cmd"><code>npx vibecraft</code><span>Start server</span></div>
+            <div class="about-cmd"><code>npx vibecraft doctor</code><span>Diagnose issues</span></div>
+            <div class="about-cmd"><code>npx vibecraft setup</code><span>Reinstall hooks</span></div>
+            <div class="about-cmd"><code>npx vibecraft uninstall</code><span>Remove hooks</span></div>
+          </div>
+        </div>
+
+        <div class="about-section">
+          <div class="about-section-title">Troubleshooting</div>
+          <p class="about-help-text">If a zone gets stuck, Claude Code may be waiting for input or in an unknown state. Attach to the tmux session to see what's happening:</p>
+          <div class="about-commands">
+            <div class="about-cmd"><code>tmux ls</code><span>List sessions</span></div>
+            <div class="about-cmd"><code>tmux attach -t <em>session</em></code><span>Attach to session</span></div>
+          </div>
+        </div>
+
+        <div class="about-section">
+          <div class="about-section-title">Voice Input</div>
+          <p class="about-help-text">To enable voice input, add your Deepgram API key to <code>.env</code>:</p>
+          <div class="about-commands">
+            <div class="about-cmd"><code>DEEPGRAM_API_KEY=your_key_here</code></div>
+          </div>
+        </div>
+
+        <div class="about-footer">
+          <span id="about-version" class="about-version">v0.0.0</span>
+          <span class="about-sep">·</span>
+          <span class="about-credit">Elysian Labs</span>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="modal-btn modal-btn-cancel" id="about-close">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Question Modal (for AskUserQuestion) -->
+    <div id="question-modal">
+      <div class="modal-content question-modal-content">
+        <div class="modal-header">
+          <span class="question-badge" id="question-badge">Question</span>
+          <h3 id="question-header">Claude needs input</h3>
+        </div>
+
+        <div class="question-text" id="question-text"></div>
+
+        <div class="question-options" id="question-options">
+          <!-- Options will be inserted here -->
+        </div>
+
+        <div class="question-other">
+          <label for="question-other-input">Or type your own response:</label>
+          <textarea id="question-other-input" placeholder="Type here..." rows="2"></textarea>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="modal-btn modal-btn-cancel" id="question-skip">Skip</button>
+          <button type="button" class="modal-btn modal-btn-create" id="question-send-other">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Permission Modal (for tool permissions) -->
+    <div id="permission-modal">
+      <div class="modal-content permission-modal-content">
+        <div class="modal-header">
+          <span class="permission-badge">Permission Required</span>
+          <h3>Allow <span class="permission-tool" id="permission-tool">Tool</span>?</h3>
+        </div>
+
+        <div class="permission-context" id="permission-context">
+          <!-- Context will be inserted here -->
+        </div>
+
+        <div class="permission-buttons" id="permission-buttons">
+          <!-- Buttons will be generated dynamically based on options -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Zone Timeout Modal (shown when zone creation takes too long) -->
+    <div id="zone-timeout-modal">
+      <div class="modal-content zone-timeout-content">
+        <div class="modal-header">
+          <h3>Zone Not Responding</h3>
+        </div>
+        <p class="zone-timeout-text">
+          The zone is taking longer than expected to start. Claude Code may be stuck or waiting for input.
+        </p>
+        <div class="about-section">
+          <div class="about-section-title">Troubleshooting</div>
+          <div class="about-commands">
+            <div class="about-cmd"><code>tmux ls</code><span>List sessions</span></div>
+            <div class="about-cmd"><code>tmux attach -t <em>session</em></code><span>See what's happening</span></div>
+          </div>
+        </div>
+        <p class="zone-timeout-hint">Also ensure your Claude Code is up to date.</p>
+        <div class="modal-actions">
+          <button type="button" class="modal-btn modal-btn-cancel" id="zone-timeout-close">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Offline Banner (shown when user tries to interact while disconnected) -->
+    <div id="offline-banner" class="offline-banner hidden">
+      <span>Not connected to local server</span>
+      <button id="offline-banner-dismiss">×</button>
+    </div>
+
+    <!-- Not Connected Overlay -->
+    <div id="not-connected-overlay">
+      <div class="not-connected-content">
+        <h2>Vibecraft!</h2>
+        <p class="not-connected-description">
+          Vibecraft is a 3D app to watch and manage Claude Code instances.
+        </p>
+        <p class="not-connected-privacy">
+          Vibecraft syncs with CC instances running on your local machine. Vibecraft is an interface - no files or code
+          are sent to this server.
+        </p>
+        <div class="not-connected-setup">
+          <p class="not-connected-setup-label">Get started:</p>
+          <div class="not-connected-code">npx vibecraft setup && npx vibecraft</div>
+        </div>
+        <div class="not-connected-actions">
+          <button class="not-connected-btn not-connected-btn-retry" id="retry-connection">↻ Reconnect</button>
+          <button class="not-connected-btn not-connected-btn-explore" id="explore-offline">👀 Explore</button>
+        </div>
+      </div>
+    </div>
+
+  </body>
+</html>
